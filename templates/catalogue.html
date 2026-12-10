@@ -1,0 +1,171 @@
+{% extends "layout.html" %}
+{% block title %}: Catalogue{% endblock %}
+
+{% block main %}
+<section class="py-5">
+  <div class="container">
+
+    <!-- Page header -->
+    <div class="mb-4">
+      <h1 class="cm-heading mb-1">Our Catalogue</h1>
+      <p class="cm-sub mb-0">Discover amazing products, all in one place.</p>
+    </div>
+
+    <!-- Category filters and search -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+      <!-- Category pills: several can be active at once, and "All Items" clears the selection -->
+      <div class="d-flex flex-wrap gap-2" id="category-pills">
+        <button type="button" class="cat-pill active" data-category="all" aria-pressed="true">All Items</button>
+        {% for c in categories %}
+          <button type="button" class="cat-pill" data-category="{{ c }}" aria-pressed="false">{{ c }}</button>
+        {% endfor %}
+      </div>
+      <!-- Search runs in the browser; the script stops the form from submitting -->
+      <form class="search-wrap" role="search" id="catalogue-search-form" style="width: 260px; max-width: 100%;">
+        <i class="bi bi-search"></i>
+        <input type="search" class="form-control" id="catalogue-search"
+               placeholder="Search products..." aria-label="Search products">
+        <button type="submit" class="search-btn" aria-label="Search">
+          <i class="bi bi-arrow-right-circle-fill"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Sort menu and result count -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+      <div>
+        <label for="catalogue-sort" class="me-2 fw-semibold text-secondary">Sort by:</label>
+        <select class="sort-select" id="catalogue-sort">
+          <option value="featured">Featured</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="rating">Top Rated</option>
+        </select>
+      </div>
+      <!-- Filled in by the script; aria-live announces changes to screen readers -->
+      <span class="text-secondary small" id="catalogue-count" aria-live="polite"></span>
+    </div>
+
+    <!-- Product grid -->
+    {% if products %}
+      <div class="row g-4" id="catalogue-grid">
+        {% for p in products %}
+          {# data-* values are read by the filter and sort script; data-order keeps the original Featured order #}
+          <div class="col-12 col-sm-6 col-lg-3"
+               data-category="{{ p.category }}" data-name="{{ p.name }}"
+               data-price="{{ p.price }}" data-rating="{{ p.rating }}" data-order="{{ loop.index }}">
+            {% with id=p.id, name=p.name, price=p.price, rating=p.rating,
+                    image=url_for('catalogue_image', item_id=p.id) %}
+              {% include "includes/product_card.html" %}
+            {% endwith %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Hidden at first; the script shows it when the filters and search match nothing -->
+      <div class="text-center py-5" id="catalogue-no-match" hidden>
+        <i class="bi bi-search display-5 text-secondary"></i>
+        <p class="mt-3 cm-sub">No items match your filters.</p>
+        <button type="button" class="btn btn-outline-crimson" id="catalogue-clear">Clear filters</button>
+      </div>
+    {% else %}
+      <!-- Nothing in stock yet -->
+      <div class="text-center py-5">
+        <p class="cm-sub">No items in stock yet.</p>
+        <a href="{{ url_for('sell') }}" class="btn btn-crimson">Sell an Item</a>
+      </div>
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{# The filter, search and sort script below was written with the help of Claude Code (an AI tool). #}
+<script>
+  /* Category filter, search and sort for the catalogue grid, all done in the browser */
+  (() => {
+    const grid = document.getElementById('catalogue-grid');
+    if (!grid) return; // No grid when the catalogue is empty
+
+    const items = Array.from(grid.children);
+    const pills = Array.from(document.querySelectorAll('#category-pills .cat-pill'));
+    const allPill = pills.find((p) => p.dataset.category === 'all');
+    const search = document.getElementById('catalogue-search');
+    const sort = document.getElementById('catalogue-sort');
+    const count = document.getElementById('catalogue-count');
+    const noMatch = document.getElementById('catalogue-no-match');
+    const selected = new Set(); // Selected categories; empty means "All Items"
+
+    // Toggle a pill's active style and its aria-pressed state
+    function setPressed(pill, on) {
+      pill.classList.toggle('active', on);
+      pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    // Show only the items that match the selected categories and the search
+    function render() {
+      // Every search word must appear in the item's name or category
+      const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+
+      items.forEach((item) => {
+        const inCategory = selected.size === 0 || selected.has(item.dataset.category);
+        const text = `${item.dataset.name} ${item.dataset.category}`.toLowerCase();
+        const matches = words.every((w) => text.includes(w));
+        item.hidden = !(inCategory && matches);
+        if (!item.hidden) shown++;
+      });
+
+      // Update the count and show the empty message if nothing matched
+      count.textContent = `Showing ${shown} of ${items.length} items`;
+      noMatch.hidden = shown > 0;
+    }
+
+    // "All Items" clears the selection; any other pill toggles its category
+    pills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const cat = pill.dataset.category;
+        if (cat === 'all') {
+          selected.clear();
+        } else if (selected.has(cat)) {
+          selected.delete(cat);
+        } else {
+          selected.add(cat);
+        }
+        // "All Items" is only active when no category is selected
+        pills.forEach((p) => setPressed(p, p === allPill ? selected.size === 0 : selected.has(p.dataset.category)));
+        render();
+      });
+    });
+
+    // Filter as the user types; pressing Enter filters instead of reloading the page
+    search.addEventListener('input', render);
+    document.getElementById('catalogue-search-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      render();
+    });
+
+    // Re-append the items in sorted order (appendChild moves existing nodes).
+    // Top Rated falls back to the featured order for ties.
+    sort.addEventListener('change', () => {
+      const by = {
+        'featured':   (a, b) => a.dataset.order - b.dataset.order,
+        'price-asc':  (a, b) => a.dataset.price - b.dataset.price,
+        'price-desc': (a, b) => b.dataset.price - a.dataset.price,
+        'rating':     (a, b) => b.dataset.rating - a.dataset.rating || a.dataset.order - b.dataset.order,
+      }[sort.value];
+      items.slice().sort(by).forEach((item) => grid.appendChild(item));
+    });
+
+    // "Clear filters" empties the search and reselects "All Items", which re-renders
+    document.getElementById('catalogue-clear').addEventListener('click', () => {
+      search.value = '';
+      allPill.click();
+    });
+
+    // Initial render fills in the result count
+    render();
+  })();
+</script>
+{% endblock %}

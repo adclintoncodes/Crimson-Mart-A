@@ -1,0 +1,116 @@
+{% extends "layout.html" %}
+{% block title %}: Seller Profile{% endblock %}
+{# Written with the help of Claude Code (an AI tool). #}
+
+{% block main %}
+<section class="py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-7">
+
+        {# The sell route sends users here until they have a seller profile.
+           form holds the saved profile, or the submitted values after a validation error. #}
+        <!-- Page header -->
+        <div class="mb-4">
+          <h1 class="cm-heading mb-1">Seller Profile</h1>
+          <p class="cm-sub mb-0">
+            Buyers see these details on their orders so they can reach you.
+          </p>
+        </div>
+
+        <div class="checkout-card">
+          <!-- Saves the profile and continues to Sell. On a validation error the page is shown again with the submitted values. -->
+          <form action="{{ url_for('seller_profile') }}" method="post" enctype="multipart/form-data">
+
+            <!-- Photo and name -->
+            <div class="d-flex align-items-center gap-3 mb-4">
+              <div class="seller-photo-preview">
+                {% if current_seller %}
+                  {# Saved photo. v= is the profile's updated_at, so a new photo is not served from cache. #}
+                  <img id="photo-preview" alt="Your photo"
+                       src="{{ url_for('seller_photo', user_id=current_seller.user_id, v=current_seller.updated_at) }}">
+                {% else %}
+                  {# No profile yet: hidden preview and a placeholder icon until a file is chosen #}
+                  <img id="photo-preview" alt="Your photo" hidden>
+                  <i class="bi bi-person-circle" id="photo-placeholder"></i>
+                {% endif %}
+              </div>
+              <div class="flex-grow-1">
+                <div class="fw-bold fs-5">{{ session.get('user_name') }}</div>
+                <label for="photo" class="form-label fw-semibold small mb-1">
+                  {{ 'Change your photo' if current_seller else 'Upload a photo of yourself' }}
+                </label>
+                {# A photo is required the first time; leaving it empty later keeps the current one #}
+                <input type="file" name="photo" id="photo" class="form-control form-control-sm"
+                       accept="image/png,image/jpeg,image/jpg,image/gif,image/webp,image/avif"
+                       {% if not current_seller %}required{% endif %}>
+              </div>
+            </div>
+
+            <!-- Harvard ID, exactly 8 digits (the server checks this too) -->
+            <div class="mb-4">
+              <label for="harvard_id" class="form-label fw-semibold">Harvard ID</label>
+              <input type="text" name="harvard_id" id="harvard_id" class="form-control"
+                     placeholder="8-digit Harvard ID" value="{{ form.harvard_id or '' }}"
+                     inputmode="numeric" pattern="\d{8}" maxlength="8"
+                     title="Exactly 8 digits" required>
+            </div>
+
+            <!-- Contact details shown to buyers -->
+            <h5 class="fw-bold mb-1">Primary Contact Information</h5>
+            <p class="cm-sub small mb-3">How buyers can reach you about an order.</p>
+
+            <div class="mb-3">
+              <label for="email" class="form-label fw-semibold">Personal Email</label>
+              <input type="email" name="email" id="email" class="form-control"
+                     placeholder="you@example.com" value="{{ form.email or '' }}" required>
+            </div>
+
+            <div class="mb-3">
+              <label for="phone" class="form-label fw-semibold">Phone Number</label>
+              <input type="tel" name="phone" id="phone" class="form-control"
+                     placeholder="e.g. (617) 555-0123" value="{{ form.phone or '' }}"
+                     pattern="\+?[\d\s\(\)\.\-]{7,20}" title="Digits, spaces, + ( ) . - only"
+                     required>
+            </div>
+
+            <div class="mb-4">
+              <label for="house" class="form-label fw-semibold">Harvard House</label>
+              <select name="house" id="house" class="form-select sort-select w-100" required>
+                <option value="" disabled {% if not form.house %}selected{% endif %}>Select your house</option>
+                {% for house in houses %}
+                  <option value="{{ house }}" {% if form.house == house %}selected{% endif %}>{{ house }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <button type="submit" class="btn btn-crimson w-100 py-2">
+              <i class="bi bi-person-check-fill me-1"></i> Save &amp; Continue to Sell
+            </button>
+          </form>
+
+          <p class="auth-switch text-center small mt-3 mb-0">
+            <a href="{{ url_for('changepassword') }}">Change password</a>
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  /* Preview the chosen photo before saving */
+  document.getElementById('photo').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const img = document.getElementById('photo-preview');
+    img.src = URL.createObjectURL(file);
+    img.hidden = false;
+    // The placeholder icon only exists for sellers without a saved photo
+    document.getElementById('photo-placeholder')?.remove();
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{# Product card. Expects id, name, price, rating and image (a URL).
+   favourite_ids comes from the context processor in app.py. #}
+
+{% set is_fav = id in favourite_ids %}
+<div class="product-card">
+  {# The favourite form was written with the help of Claude Code (an AI tool). #}
+  <!-- Favourite button. Works as a normal form POST without JS; favourites.js intercepts it and updates the heart in place. -->
+  <form class="fav-form" action="{{ url_for('favourite_toggle', item_id=id) }}" method="post">
+    <button type="submit" class="fav-btn{{ ' active' if is_fav }}" data-item-id="{{ id }}"
+            aria-pressed="{{ 'true' if is_fav else 'false' }}"
+            aria-label="{{ 'Remove from favourites' if is_fav else 'Add to favourites' }}">
+      <i class="bi {{ 'bi-heart-fill' if is_fav else 'bi-heart' }}"></i>
+    </button>
+  </form>
+
+  <!-- Fixed-height frame so product images line up across cards -->
+  <div class="product-img-wrap">
+    <img class="product-img" src="{{ image }}" alt="{{ name }}">
+  </div>
+
+  <!-- Name, rating, price and add-to-cart button -->
+  <div class="d-flex justify-content-between align-items-end gap-2">
+    <div class="min-w-0">
+      <div class="fw-semibold text-truncate">{{ name }}</div>
+      <div class="stars mb-1">
+        {% for i in range(5) %}
+          <i class="bi bi-star{{ '-fill' if i < rating else '' }}"></i>
+        {% endfor %}
+      </div>
+      <div class="price">{{ price|usd }}</div>
+    </div>
+
+    <!-- Adds one of this item to the cart; cart_add requires login and redirects back to the current page -->
+    <form action="{{ url_for('cart_add', item_id=id) }}" method="post">
+      <button type="submit" class="btn btn-crimson add-cart">
+        <i class="bi bi-cart3 me-1"></i>Add to Cart
+      </button>
+    </form>
+  </div>
+</div>

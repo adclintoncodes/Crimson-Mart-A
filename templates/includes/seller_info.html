@@ -1,0 +1,36 @@
+{# Written with the help of Claude Code (an AI tool). #}
+{# Seller details for a cart or order line. Expects item, a row that includes
+   the seller_* columns from helpers.SELLER_COLUMNS. #}
+<div class="seller-info">
+  {# Item listed by a user; seller_id is empty for Crimson Mart's own stock #}
+  {% if item.seller_id %}
+    {# seller_photo_v is the profile's updated_at, used as v= so a new photo is not served from cache #}
+    {% if item.seller_photo_v %}
+      <img class="seller-avatar" alt="{{ item.seller_name }}"
+           src="{{ url_for('seller_photo', user_id=item.seller_id, v=item.seller_photo_v) }}">
+    {% else %}
+      <i class="bi bi-person-circle seller-avatar-icon"></i>
+    {% endif %}
+    <div>
+      <div class="small">
+        <span class="text-secondary">Sold by</span>
+        <span class="fw-semibold">{{ item.seller_name }}</span>
+        {% if item.seller_house %}<span class="text-secondary">· {{ item.seller_house }} House</span>{% endif %}
+      </div>
+      {# Phone and email links, shown when the seller has saved contact details #}
+      {% if item.seller_phone %}
+        <div class="seller-contact small">
+          <a href="tel:{{ item.seller_phone }}"><i class="bi bi-telephone"></i> {{ item.seller_phone }}</a>
+          <a href="mailto:{{ item.seller_email }}"><i class="bi bi-envelope"></i> {{ item.seller_email }}</a>
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    {# No seller_id: the item is Crimson Mart's own stock #}
+    <i class="bi bi-shop seller-avatar-icon"></i>
+    <div class="small">
+      <span class="text-secondary">Sold by</span>
+      <span class="fw-semibold">Crimson Mart</span>
+    </div>
+  {% endif %}
+</div>
